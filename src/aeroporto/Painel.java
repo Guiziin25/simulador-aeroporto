@@ -6,22 +6,27 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Painel de controle: desenha no terminal, a cada intervalo configurado,
- * as filas, o estado das pistas e as últimas mensagens da simulação.
+ * Painel de controle: desenha no terminal, a cada intervalo configurado, o tempo decorrido,
+ * os totais, o estado das pistas, as filas, a situação de cada avião e as últimas mensagens.
  */
 public class Painel {
 
     private final Torre torre;
     private final Registro registro;
+    private final Estatisticas estatisticas;
+    private final List<Aviao> avioes;
     private final long intervaloMs;
     private final boolean limparTela;
     private ScheduledExecutorService agendador;
 
-    public Painel(Torre torre, Registro registro, long intervaloMs, boolean limparTela) {
+    public Painel(Torre torre, Registro registro, Estatisticas estatisticas,
+                  List<Aviao> avioes, Configuracao configuracao) {
         this.torre = torre;
         this.registro = registro;
-        this.intervaloMs = intervaloMs;
-        this.limparTela = limparTela;
+        this.estatisticas = estatisticas;
+        this.avioes = avioes;
+        this.intervaloMs = configuracao.intervaloPainelMs;
+        this.limparTela = configuracao.limparTela;
     }
 
     public void iniciar() {
@@ -42,18 +47,30 @@ public class Painel {
     private void desenhar() {
         try {
             EstadoTorre estado = torre.obterEstado();
+            long segundos = estatisticas.segundosDecorridos();
             StringBuilder tela = new StringBuilder();
             if (limparTela) {
                 tela.append("\033[H\033[2J");
             }
-            tela.append("=========== AEROPORTO - PAINEL DE CONTROLE ===========\n\n");
+            tela.append("=========== AEROPORTO - PAINEL DE CONTROLE ===========\n");
+            tela.append(String.format("Tempo: %02d:%02d   Pousos: %d   Decolagens: %d%n%n",
+                    segundos / 60, segundos % 60, estatisticas.getPousos(), estatisticas.getDecolagens()));
+
             tela.append("PISTAS\n");
             for (String linha : estado.pistas()) {
                 tela.append("  ").append(linha).append('\n');
             }
+
             tela.append("\nFILA DE POUSO     : ").append(formatar(estado.filaPouso())).append('\n');
             tela.append("FILA DE DECOLAGEM : ").append(formatar(estado.filaDecolagem())).append("\n\n");
-            tela.append("ÚLTIMAS MENSAGENS\n");
+
+            tela.append("AVIÕES\n");
+            for (Aviao aviao : avioes) {
+                tela.append(String.format("  %-9s %-22s operações: %d%n",
+                        aviao.getCodigo(), aviao.getSituacao().getDescricao(), aviao.getOperacoes()));
+            }
+
+            tela.append("\nÚLTIMAS MENSAGENS\n");
             for (String mensagem : registro.ultimas()) {
                 tela.append("  ").append(mensagem).append('\n');
             }

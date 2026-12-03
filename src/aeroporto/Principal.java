@@ -6,11 +6,17 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Ponto de entrada. Uso: java -ea -cp out aeroporto.Principal config/C1.properties
+ *
+ * A simulação roda até o usuário apertar Ctrl+C ou até acabar a duração configurada
+ * (duracaoSimulacaoSegundos). Em ambos os casos, um resumo é impresso ao final.
  */
 public class Principal {
+
+    private static final AtomicBoolean encerrado = new AtomicBoolean(false);
 
     public static void main(String[] args) throws Exception {
         String caminho = args.length > 0 ? args[0] : "config/C1.properties";
@@ -20,9 +26,13 @@ public class Principal {
         } catch (IOException e) {
             System.err.println("Não foi possível ler a configuração '" + caminho + "': " + e.getMessage());
             return;
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            return;
         }
 
         Registro registro = new Registro(12);
+        Estatisticas estatisticas = new Estatisticas();
 
         List<Pista> pistas = new ArrayList<>();
         for (int i = 1; i <= configuracao.pistas; i++) {
@@ -34,23 +44,41 @@ public class Principal {
         threadTorre.setDaemon(true);
         threadTorre.start();
 
-        Painel painel = new Painel(torre, registro, configuracao.intervaloPainelMs, configuracao.limparTela);
+        List<String> codigos = gerarCodigos(configuracao.totalAvioes());
+        List<Aviao> avioes = new ArrayList<>();
+        for (int i = 0; i < configuracao.totalAvioes(); i++) {
+            boolean comecaNoAr = i < configuracao.avioesParaPousar;
+            avioes.add(new Aviao(codigos.get(i), comecaNoAr, torre, registro, estatisticas, configuracao));
+        }
+
+        Painel painel = new Painel(torre, registro, estatisticas, avioes, configuracao);
         painel.iniciar();
 
-        int total = configuracao.avioesParaPousar + configuracao.avioesParaDecolar;
-        List<String> codigos = gerarCodigos(total);
-        List<Aviao> avioes = new ArrayList<>();
-        for (int i = 0; i < total; i++) {
-            boolean comecaNoAr = i < configuracao.avioesParaPousar;
-            avioes.add(new Aviao(codigos.get(i), comecaNoAr, torre, registro, configuracao));
-        }
+        // Ctrl+C: para o painel e imprime o resumo.
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> encerrar(painel, estatisticas)));
+
         for (Aviao aviao : avioes) {
             aviao.start();
+        }
+
+        if (configuracao.duracaoSimulacaoSegundos > 0) {
+            Thread.sleep(configuracao.duracaoSimulacaoSegundos * 1000L);
+            for (Aviao aviao : avioes) {
+                aviao.interrupt();
+            }
         }
         for (Aviao aviao : avioes) {
             aviao.join();
         }
-        painel.parar();
+        encerrar(painel, estatisticas);
+    }
+
+    private static void encerrar(Painel painel, Estatisticas estatisticas) {
+        if (encerrado.compareAndSet(false, true)) {
+            painel.parar();
+            System.out.println();
+            System.out.println(estatisticas.resumo());
+        }
     }
 
     /** Códigos de voo de empresas brasileiras: AD = Azul, G3 = Gol, LA = LATAM. */

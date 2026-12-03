@@ -16,7 +16,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * que, a cada passo, pega o próximo pedido (pouso tem prioridade sobre decolagem),
  * procura uma pista livre, reserva a pista e concede a autorização.
  *
- * VERSÃO INICIAL: funciona, mas a Antonio deve revisar e aprimorar
+ * VERSÃO INICIAL: funciona, mas deve ser revisada e aprimorada
  * (justiça entre as filas, mais asserções, explicação dos mecanismos no README).
  */
 public class Torre implements Runnable {
@@ -48,7 +48,7 @@ public class Torre implements Runnable {
     }
 
     // ------------------------------------------------------------------
-    // API usada pelos aviões
+    // API usada pelos aviões (contrato da API da Torre)
     // ------------------------------------------------------------------
 
     public Pista solicitarPouso(Aviao aviao) throws InterruptedException {
@@ -157,7 +157,7 @@ public class Torre implements Runnable {
         }
     }
 
-    /** Pouso tem prioridade sobre decolagem. TODO (Antonio): evitar starvation da decolagem. */
+    /** Pouso tem prioridade sobre decolagem. TODO: evitar starvation da decolagem. */
     private Pedido proximoPedido() {
         if (!filaPouso.isEmpty()) {
             return filaPouso.peekFirst();
